@@ -49,9 +49,7 @@ const extractCoordinatesFromText = (text) => {
  ];
 };
 
-/**
-* Extract cadastral/lalpurja key fields and polygon coordinates from raw text or PDF
-*/
+
 export const parseCadastralData = async (filePathOrBuffer) => {
  const text = await extractPdfText(filePathOrBuffer);
 
@@ -99,7 +97,6 @@ const taxRateMatch = text.match(
   /(?:Tax Rate|Capital Gains Tax|कर दर)\)?\s*:\s*([\d.]+)\s*%?/i
 );
 
- // Parse extracted coordinates array or apply fallback
  const boundaryCoordinates = extractCoordinatesFromText(text);
 
  return {

@@ -43,6 +43,6 @@ export const updateBookValue = (landId, currentBookValue, taxRate) => {
 };
 
 // Update Land Classification Type (Officer only)
-export const updateLandType = (id, newLandType, reason) => {
-  return API.patch("/lalpurja/land-type", { id, newLandType, reason });
+export const updateLandType = (landId, newLandType, reason) => {
+  return API.patch("/lalpurja/land-type", { landId, newLandType, reason });
 };

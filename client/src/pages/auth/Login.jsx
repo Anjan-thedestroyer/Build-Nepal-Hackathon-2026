@@ -26,7 +26,7 @@ export const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setErrorMessage("");
+    setErrorMessage("")
 
     try {
       const response = await loginUser(formData);

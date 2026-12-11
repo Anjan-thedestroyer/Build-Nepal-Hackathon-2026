@@ -4,10 +4,7 @@ pragma solidity ^0.8.20;
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-/**
- * @title DMalpot (Digital Malpot)
- * @notice On-chain land registry and property transfer contract for municipal land administration.
- */
+
 contract DMalpot is Ownable, ReentrancyGuard {
 
     enum LandCategory { Residential, Agricultural, Commercial, Industrial, Government }
@@ -300,4 +297,5 @@ contract DMalpot is Ownable, ReentrancyGuard {
     function verifyDocumentHash(uint256 _landId, bytes32 _submittedHash) external view landExists(_landId) returns (bool) {
         return properties[_landId].documentHash == _submittedHash;
     }
+
 }

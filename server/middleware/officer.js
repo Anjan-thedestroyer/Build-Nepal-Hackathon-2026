@@ -17,4 +17,4 @@ const officer = (req, res, next) => {
  });
 };
 
-export default officer;
+export default officer; 

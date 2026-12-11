@@ -184,16 +184,26 @@ export default function CitizenDashboard() {
       });
 
       const result = response.data || response;
+      
+      // Check if verification was successful
+      const isVerified = result?.verificationResult?.matchesOnChain === true;
+      
       setVerificationResult({
         success: true,
-        message: result.message || 'Lalpurja PDF verified on chain!',
+        verified: isVerified,
+        message: isVerified 
+          ? '✅ Document successfully verified on blockchain' 
+          : '⚠️ Document could not be verified on blockchain',
+        landId: result?.verificationResult?.landId,
+        lalpurjaNo: result?.verificationResult?.lalpurjaNo,
       });
 
       fetchCitizenLands();
     } catch (err) {
       setVerificationResult({
         success: false,
-        message: err.message || 'PDF Verification failed.',
+        verified: false,
+        message: err.response?.data?.message || err.message || 'PDF Verification failed.',
       });
     } finally {
       setIsUploadingPdf(false);
@@ -286,9 +296,14 @@ export default function CitizenDashboard() {
 
       {/* Alert Notifications */}
       {verificationResult && (
-        <div className={`${styles.alert} ${verificationResult.success ? styles.alertSuccess : styles.alertError}`}>
-          <strong>{verificationResult.success ? 'Success: ' : 'Notice: '}</strong>
+        <div className={`${styles.alert} ${verificationResult.verified ? styles.alertSuccess : styles.alertError}`}>
+          <strong>{verificationResult.verified ? '✅ Verified: ' : '❌ Notice: '}</strong>
           {verificationResult.message}
+          {verificationResult.landId && (
+            <span className={styles.verificationDetail}>
+              (Land ID: {verificationResult.landId})
+            </span>
+          )}
         </div>
       )}
 
@@ -316,8 +331,6 @@ export default function CitizenDashboard() {
           </div>
         </div>
       </div>
-      
-      
 
       {/* Main Layout: Map & Sidebar */}
       <div className={styles.mainLayout}>

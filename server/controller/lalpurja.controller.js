@@ -11,6 +11,7 @@ import {
 import { parseCadastralData } from "../utils/pdfScanner.js";
 import mongoose from "mongoose";
 import { CitizenshipModel } from "../model/citizenship.model.js";
+import { validateRiverBuffer } from "../utils/validateRiverbuffer.js";
 
 const TAX_RATES = {
   Residential: 0.01,   // 1%
@@ -126,6 +127,19 @@ export const registerLalpurja = async (req, res) => {
         const coordinates = parsedCoordinates && parsedCoordinates.length >= 3
             ? parsedCoordinates
             : extracted.coordinates;
+        const riverValidation = await validateRiverBuffer([coordinates]);
+
+        if (!riverValidation.valid) {
+
+            if (fs.existsSync(filePath)) {
+                fs.unlinkSync(filePath);
+            }
+
+            return res.status(400).json({
+                success: false,
+                message: `Registration rejected. The land overlaps the restricted ${riverValidation.distance}m protection zone of ${riverValidation.riverName}.`,
+            });
+        }
 
         // Map category to Mongoose String Enum
         let categoryString;
@@ -376,19 +390,18 @@ export const getLalpurjaByLandId = async (req, res) => {
 };
 
 export const transferLalpurja = async (req, res) => {
-    // 1. Start Mongoose Session for Atomic Rollback Safety
     const session = await mongoose.startSession();
     session.startTransaction();
 
     try {
-        const { landId, newOwnerIds, price } = req.body;
+        const { landId, newCitizenshipNos, price } = req.body;
 
         // Payload checks
-        if (!landId || !newOwnerIds || !Array.isArray(newOwnerIds) || newOwnerIds.length === 0) {
+        if (!landId || !newCitizenshipNos || !Array.isArray(newCitizenshipNos) || newCitizenshipNos.length === 0) {
             await session.abortTransaction();
             return res.status(400).json({
                 success: false,
-                message: "Missing required fields: landId, newOwnerIds (array), or price.",
+                message: "Missing required fields: landId, newCitizenshipNos (array), or price.",
             });
         }
 
@@ -438,19 +451,25 @@ export const transferLalpurja = async (req, res) => {
             });
         }
 
-        // 5. Retrieve New Owners and Validate Buyer Citizenship Data
-        const newOwners = await UserModel.find({ _id: { $in: newOwnerIds } })
+        // 5. Retrieve New Owners using Citizenship Numbers and Validate Data
+        const allUsers = await UserModel.find({})
             .populate("citizenship")
             .session(session);
 
-        if (!newOwners || newOwners.length !== newOwnerIds.length) {
+        const newOwners = allUsers.filter((user) => {
+            const cNo = user.citizenship?.citizenshipNo || user.citizenshipNumber;
+            return newCitizenshipNos.includes(cNo);
+        });
+
+        if (!newOwners || newOwners.length !== newCitizenshipNos.length) {
             await session.abortTransaction();
             return res.status(400).json({
                 success: false,
-                message: "One or more new owner accounts could not be found.",
+                message: "One or more new owner accounts could not be found with the provided citizenship numbers.",
             });
         }
 
+        const newOwnerIds = newOwners.map((owner) => owner._id);
         const newCitizenshipNumbers = newOwners.map((owner) => {
             const citizenshipNo = owner.citizenship?.citizenshipNo || owner.citizenshipNumber;
             if (!citizenshipNo) {
@@ -691,9 +710,16 @@ export const updateBookValue = async (req, res) => {
 };
 export const updateLandType = async (req, res) => {
   try {
-    const { newLandType, reason, updatedBy, id } = req.body;
+    const { newLandType, reason, updatedBy, landId } = req.body;
 
     // 1. Validation
+    if (!landId) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide the landId.",
+      });
+    }
+
     if (!newLandType) {
       return res.status(400).json({
         success: false,
@@ -717,8 +743,8 @@ export const updateLandType = async (req, res) => {
       });
     }
 
-    // 2. Find Lalpurja record in DB
-    const lalpurja = await LalpurjaModel.findById(id);
+    // 2. Find Lalpurja record in DB by landId instead of MongoDB _id
+    const lalpurja = await LalpurjaModel.findOne({ landId });
     if (!lalpurja) {
       return res.status(404).json({
         success: false,
@@ -739,7 +765,7 @@ export const updateLandType = async (req, res) => {
     let transactionHash = null;
     if (req.blockchainContract) {
       const tx = await req.blockchainContract.updateLandCategory(
-        lalpurja.plotId,
+        lalpurja.plotId || lalpurja.landId,
         newLandType
       );
       const receipt = await tx.wait();
@@ -769,6 +795,7 @@ export const updateLandType = async (req, res) => {
       message: `Land type successfully updated from '${oldLandType}' to '${newLandType}'.`,
       data: {
         id: lalpurja._id,
+        landId: lalpurja.landId,
         plotId: lalpurja.plotId,
         previousLandType: oldLandType,
         currentLandType: lalpurja.landType,

@@ -40,7 +40,7 @@ const upload = multer({
     },
 });
 
-lalpurjaRouter.get("/ward/:wardNo", getLandByWard);
+lalpurjaRouter.post("/ward", getLandByWard);
 lalpurjaRouter.get("/get", getLalpurjaByLandId);
 
 lalpurjaRouter.post(

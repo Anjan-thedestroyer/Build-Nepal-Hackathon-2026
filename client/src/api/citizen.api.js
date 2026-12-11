@@ -12,7 +12,7 @@ export const verifyLalpurjaPdf = (pdfFile) => {
 
   return API.post("/citizen/verify-pdf", formData, {
     headers: {
-      "Content-Type": "multipart/form-data",
+      "Content-Type": "multipart/form-data", 
     },
   });
 };
